@@ -45,6 +45,14 @@ class FieldMapping extends ArraySerialized
     public function beforeSave()
     {
         $rows = $this->getValue();
+        // bin/magento config:set passes the mapping as a JSON string instead of the admin grid's array
+        if (is_string($rows) && trim($rows) !== '') {
+            try {
+                $rows = json_decode($rows, true, 8, JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                throw new LocalizedException(__('Field Mapping must be valid JSON.'));
+            }
+        }
         $clean = [];
         $errors = [];
         $line = 0;
