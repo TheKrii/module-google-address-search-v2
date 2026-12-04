@@ -41,16 +41,11 @@
 
             <group id="google_api" translate="label comment" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                 <label>Google API Configuration</label>
-                <comment><![CDATA[Required APIs in the Google Cloud project: <strong>Maps JavaScript API</strong> and <strong>Places API (New)</strong>. The legacy "Places API" is not used.<br/>Recommended key restrictions: <em>Application restriction</em> = Websites (HTTP referrers) listing only your storefront domains; <em>API restriction</em> = Maps JavaScript API + Places API (New). Set a daily quota cap and a billing alert in Google Cloud.]]></comment>
+                <comment><![CDATA[Required APIs in the Google Cloud project: <strong>Places API (New)</strong>. The legacy "Places API" is not used.<br/>Recommended key restrictions: <em>Application restriction</em> = Websites (HTTP referrers) listing only your storefront domains; <em>API restriction</em> = Places API (New). Set a daily quota cap and a billing alert in Google Cloud.]]></comment>
                 <field id="browser_api_key" translate="label comment" type="obscure" sortOrder="10" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Browser API Key</label>
                     <backend_model>Magento\Config\Model\Config\Backend\Encrypted</backend_model>
-                    <comment>Used by the Maps JavaScript API in the shopper's browser, so it is visible in page source by design. Protect it with HTTP referrer and API restrictions. Use a separate key per environment (production, staging, local) so each can be restricted to its own domains. No server-side key is needed: V2 makes no server-to-Google calls.</comment>
-                </field>
-                <field id="maps_js_version" translate="label comment" type="select" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1" canRestore="1">
-                    <label>Maps JavaScript API Version</label>
-                    <source_model>Vaimo\GoogleAddressSearchV2\Model\Config\Source\MapsVersion</source_model>
-                    <comment>"Quarterly" is the stable channel Google recommends for production. "Weekly" gets fixes sooner.</comment>
+                    <comment>Sent to the Places API (New) from the shopper's browser, so it is visible in page source by design. Protect it with HTTP referrer and API restrictions. Use a separate key per environment (production, staging, local) so each can be restricted to its own domains. No server-side key is needed: V2 makes no server-to-Google calls.</comment>
                 </field>
             </group>
 

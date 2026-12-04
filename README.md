@@ -19,10 +19,12 @@ Then configure **Stores > Configuration > Vaimo Frontend > Google Address Search
 
 ### Google Cloud setup
 
-1. Enable **Maps JavaScript API** and **Places API (New)** in the project. The legacy "Places API" is not used.
+1. Enable **Places API (New)** in the project. Neither the Maps JavaScript API nor the legacy "Places API" is used:
+   the browser calls the Places REST API directly with this key, so a Maps script another module loads with a
+   different key does not affect address search.
 2. Create a browser key per environment and restrict it:
    - Application restriction: *Websites*, listing only that environment's storefront domains
-   - API restriction: *Maps JavaScript API* and *Places API (New)*
+   - API restriction: *Places API (New)*
 3. Set a daily quota cap on Places API (New) and a billing budget alert.
 
 ### Defaults: South Africa first
@@ -33,7 +35,7 @@ the field mapping follows the South African address format (see [Field mapping](
 South Africa's ISO code is **`ZA`**; `SA` is Saudi Arabia. For other markets, change these per website or
 store view.
 
-The key is used by the Maps JavaScript API in the shopper's browser, so it is visible in page source by
+The key is sent from the shopper's browser, so it is visible in page source by
 design; the restrictions above are what protect it. It is stored encrypted, marked sensitive/environment
 specific (excluded from `app:config:dump`), and V2 makes no server-to-Google calls, so no server key exists.
 

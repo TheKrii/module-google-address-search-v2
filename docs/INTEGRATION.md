@@ -212,7 +212,24 @@ providers stay in sync.
 
 ## Fields with non-standard names
 
-If your form does not use Magento's field names, add mapping rows for your form in the admin
+**From JavaScript** (Example C), pass `fields` to point field codes at the form's own inputs. Values are
+selectors, looked up in the form first and then in the page, or elements:
+
+```js
+addressSearch.addTarget({
+    selector: '#warranty-street',
+    form: 'voucher_apps',
+    fields: {
+        suburb: '#warranty-suburb',
+        city: '#warranty-city',
+        postcode: '#warranty-postal-code',
+        region_id: '#warranty-province',
+        country_id: '#warranty-country'
+    }
+});
+```
+
+Field codes not listed keep the normal lookup by name. **Without JavaScript**, if your form does not use Magento's field names, add mapping rows for your form in the admin
 *Field Mapping*, with a CSS selector as the target. Selectors are scoped to the form.
 
 | Form | Countries | Target Field | Template |

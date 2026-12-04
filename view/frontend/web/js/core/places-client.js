@@ -1,8 +1,9 @@
 /**
  * Copyright © Vaimo Group. All rights reserved.
  *
- * Google Places API (New) client built on the Maps JavaScript API Places library
- * (AutocompleteSuggestion + Place.fetchFields). One client per search field.
+ * Google Places API (New) client. Calls the Places REST API directly from the browser with the module's own key,
+ * so it does not depend on (or clash with) a Maps JavaScript API that another module loaded with a different
+ * key. One client per search field.
  *
  * Cost controls:
  *  - one session token per search, reused for every autocomplete request and the final details call,
@@ -35,13 +36,11 @@
         KEY_PATTERN = /AIza[0-9A-Za-z_\-]{20,}/g,
         /** Places API (New) rejects with an RpcError carrying a numeric gRPC status code. */
         RPC_CODES = {7: 'PERMISSION_DENIED', 8: 'RESOURCE_EXHAUSTED', 16: 'UNAUTHENTICATED'},
+        API = 'https://places.googleapis.com/v1/',
         shared = {
-            loaders: {},
             fatal: false,
             quotaUntil: 0,
-            quotaBackoff: 0,
-            authHookInstalled: false,
-            callbackId: 0
+            quotaBackoff: 0
         };
 
     function now() {
@@ -57,7 +56,8 @@
     }
 
     function classify(error) {
-        var code = error && (RPC_CODES[error.code] || error.code || error.status || ''),
+        // REST errors carry status ("PERMISSION_DENIED") and an HTTP code; JS library errors a gRPC code
+        var code = error ? [RPC_CODES[error.code], error.status, error.code].filter(Boolean).join(' ') : '',
             text = String(code + ' ' + (error && error.message || error));
 
         if (error && error.kind) {
@@ -78,73 +78,136 @@
         return gasError('transient', text);
     }
 
-    /** Google calls window.gm_authFailure for invalid keys, referer and API activation errors. */
-    function installAuthHook() {
-        var previous;
-
-        if (shared.authHookInstalled || typeof window === 'undefined') {
-            return;
+    function sessionToken() {
+        if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+            return crypto.randomUUID();
         }
-        shared.authHookInstalled = true;
-        previous = window.gm_authFailure;
-        window.gm_authFailure = function () {
-            shared.fatal = true;
-            if (typeof previous === 'function') {
-                previous.apply(this, arguments);
+
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+            var r = Math.random() * 16 | 0;
+
+            return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+        });
+    }
+
+    /** POST/GET against the Places REST API; rejects with the API's error object ({code, status, message}). */
+    function call(options, path, fieldMask, body) {
+        var init = {
+            method: body ? 'POST' : 'GET',
+            headers: {'X-Goog-Api-Key': options.apiKey, 'X-Goog-FieldMask': fieldMask}
+        };
+
+        if (body) {
+            init.headers['Content-Type'] = 'application/json';
+            init.body = JSON.stringify(body);
+        }
+
+        return fetch(API + path, init).then(function (response) {
+            return response.json().catch(function () {
+                return {};
+            }).then(function (data) {
+                if (!response.ok) {
+                    throw data && data.error ? data.error : {code: response.status, message: response.statusText};
+                }
+
+                return data;
+            });
+        });
+    }
+
+    /**
+     * REST implementation of the small part of the Maps JS Places library the client uses
+     * (AutocompleteSessionToken, AutocompleteSuggestion.fetchAutocompleteSuggestions, prediction.toPlace().fetchFields).
+     */
+    function restPlaces(options) {
+        function Place(prediction) {
+            this.id = prediction.placeId;
+            this.token = prediction.sessionToken;
+        }
+
+        Place.prototype.fetchFields = function (request) {
+            var self = this,
+                query = [];
+
+            if (this.token) {
+                query.push('sessionToken=' + encodeURIComponent(this.token));
+            }
+            if (options.language) {
+                query.push('languageCode=' + encodeURIComponent(options.language));
+            }
+            if (options.region) {
+                query.push('regionCode=' + encodeURIComponent(options.region));
+            }
+
+            return call(options, 'places/' + encodeURIComponent(this.id) + (query.length ? '?' + query.join('&') : ''),
+                request.fields.join(',')).then(function (data) {
+                self.addressComponents = data.addressComponents || [];
+                self.location = data.location ? {lat: data.location.latitude, lng: data.location.longitude} : null;
+
+                return {place: self};
+            });
+        };
+
+        function AutocompleteSessionToken() {
+            this.value = sessionToken();
+        }
+
+        return {
+            AutocompleteSessionToken: AutocompleteSessionToken,
+            AutocompleteSuggestion: {
+                fetchAutocompleteSuggestions: function (request) {
+                    var body = {input: request.input};
+
+                    if (request.sessionToken) {
+                        body.sessionToken = request.sessionToken.value;
+                    }
+                    if (request.language) {
+                        body.languageCode = request.language;
+                    }
+                    if (request.region) {
+                        body.regionCode = request.region;
+                    }
+                    if (request.includedRegionCodes) {
+                        body.includedRegionCodes = request.includedRegionCodes;
+                    }
+                    if (request.includedPrimaryTypes) {
+                        body.includedPrimaryTypes = request.includedPrimaryTypes;
+                    }
+
+                    return call(options, 'places:autocomplete',
+                        'suggestions.placePrediction.placeId,suggestions.placePrediction.text,' +
+                        'suggestions.placePrediction.structuredFormat', body).then(function (data) {
+                        return {
+                            suggestions: (data.suggestions || []).map(function (suggestion) {
+                                var prediction = suggestion.placePrediction,
+                                    format;
+
+                                if (!prediction) {
+                                    return suggestion;
+                                }
+                                format = prediction.structuredFormat || {};
+
+                                return {placePrediction: {
+                                    placeId: prediction.placeId,
+                                    text: prediction.text,
+                                    mainText: format.mainText || null,
+                                    secondaryText: format.secondaryText || null,
+                                    sessionToken: body.sessionToken,
+                                    toPlace: function () {
+                                        return new Place(this);
+                                    }
+                                }};
+                            })
+                        };
+                    });
+                }
             }
         };
     }
 
-    function getGoogleMaps() {
-        return typeof window !== 'undefined' && window.google && window.google.maps;
-    }
-
-    /**
-     * Loads the Places library once per page, reusing a Maps JS API another module already loaded.
-     * Loading the library is not billed; only requests are.
-     */
     function loadPlaces(options) {
-        var maps = getGoogleMaps(),
-            key = options.apiKey + '|' + options.version;
-
-        installAuthHook();
-
-        if (maps && typeof maps.importLibrary === 'function') {
-            return maps.importLibrary('places');
-        }
-        if (maps && maps.places && maps.places.AutocompleteSuggestion) {
-            return Promise.resolve(maps.places);
-        }
-        if (shared.loaders[key]) {
-            return shared.loaders[key];
-        }
-
-        shared.loaders[key] = new Promise(function (resolve, reject) {
-            var callback = '__vaimoGasV2Ready' + (++shared.callbackId),
-                script = document.createElement('script'),
-                params = [
-                    'key=' + encodeURIComponent(options.apiKey),
-                    'v=' + encodeURIComponent(options.version || 'quarterly'),
-                    'loading=async',
-                    'libraries=places',
-                    'callback=' + callback
-                ];
-
-            window[callback] = function () {
-                delete window[callback];
-                resolve(window.google.maps.importLibrary('places'));
-            };
-            script.src = 'https://maps.googleapis.com/maps/api/js?' + params.join('&');
-            script.async = true;
-            script.onerror = function () {
-                delete window[callback];
-                delete shared.loaders[key];
-                reject(gasError('transient', 'Google Maps JavaScript API failed to load'));
-            };
-            document.head.appendChild(script);
-        });
-
-        return shared.loaders[key];
+        return typeof fetch === 'function' ? Promise.resolve(restPlaces(options)) :
+            Promise.reject(gasError('fatal', 'fetch is not supported'));
     }
 
     /**
@@ -194,7 +257,6 @@
     /**
      * @param {Object} options
      * @param {string} options.apiKey
-     * @param {string} [options.version]
      * @param {string} [options.language]
      * @param {string} [options.region]
      * @param {string[]} [options.primaryTypes]
@@ -203,7 +265,7 @@
      * @param {boolean} [options.skipDeadPrefixes]
      * @param {string[]} [options.detailFields] Place Details fields, default ['addressComponents']
      * @param {Function} [options.log]
-     * @param {Function} [options.loader] Test seam, defaults to loading the Maps JS API
+     * @param {Function} [options.loader] Test seam, defaults to the Places REST API
      */
     function PlacesClient(options) {
         this.options = options;
@@ -227,7 +289,7 @@
         return 'ok';
     };
 
-    /** Warm up the library on focus so the first search is not delayed by script loading. */
+    /** Kept for the bootstrap's focus hook; the REST client has nothing to load. */
     PlacesClient.prototype.preload = function () {
         if (this.availability() === 'fatal') {
             return Promise.resolve(null);
@@ -406,10 +468,10 @@
         shared.fatal = false;
         shared.quotaUntil = 0;
         shared.quotaBackoff = 0;
-        shared.loaders = {};
     };
 
     PlacesClient.classify = classify;
+    PlacesClient.restPlaces = restPlaces;
 
     return PlacesClient;
 }));

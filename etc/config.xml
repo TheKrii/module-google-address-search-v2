@@ -14,7 +14,6 @@
             </general>
             <google_api>
                 <browser_api_key/>
-                <maps_js_version>quarterly</maps_js_version>
             </google_api>
             <search>
                 <min_chars>3</min_chars>

@@ -29,7 +29,6 @@ class Config
     private const FORMS = 'general/forms';
     private const DEBUG = 'general/debug';
     private const API_KEY = 'google_api/browser_api_key';
-    private const MAPS_VERSION = 'google_api/maps_js_version';
     private const MIN_CHARS = 'search/min_chars';
     private const DEBOUNCE_MS = 'search/debounce_ms';
     private const MIN_INTERVAL_MS = 'search/min_interval_ms';
@@ -98,13 +97,6 @@ class Config
         $value = trim($this->getString(self::API_KEY, $storeId));
 
         return $value === '' ? '' : trim($this->encryptor->decrypt($value));
-    }
-
-    public function getMapsJsVersion(int|string|null $storeId = null): string
-    {
-        $value = $this->getString(self::MAPS_VERSION, $storeId);
-
-        return in_array($value, ['weekly', 'quarterly', 'beta'], true) ? $value : 'quarterly';
     }
 
     public function getMinChars(int|string|null $storeId = null): int

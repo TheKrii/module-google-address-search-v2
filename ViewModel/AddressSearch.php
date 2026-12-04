@@ -13,7 +13,7 @@ use Vaimo\GoogleAddressSearchV2\Model\Config;
 /**
  * Builds the frontend configuration for the address search bootstrap.
  *
- * Only the browser key leaves the server; it is required by the Maps JavaScript API.
+ * Only the browser key leaves the server; the shopper's browser sends it to the Places API (New).
  */
 class AddressSearch implements ArgumentInterface
 {
@@ -53,7 +53,6 @@ class AddressSearch implements ArgumentInterface
             'debug' => $this->config->isDebug($storeId),
             'google' => [
                 'apiKey' => $this->config->getBrowserApiKey($storeId),
-                'version' => $this->config->getMapsJsVersion($storeId),
                 'language' => $this->config->getLanguage($storeId),
                 'region' => $this->config->getRegion($storeId),
                 'primaryTypes' => $this->config->getPrimaryTypes($storeId),
@@ -102,7 +101,7 @@ class AddressSearch implements ArgumentInterface
     /**
      * @param array<int|string, mixed> $targets
      * @param string[] $forms
-     * @return array<int, array{selector: string, adapter: string, form: string|null}>
+     * @return array<int, array{selector: string, adapter: string, form: string|null, fields?: array<string, string>}>
      */
     private function filterTargets(array $targets, array $forms): array
     {
@@ -124,7 +123,12 @@ class AddressSearch implements ArgumentInterface
                 continue;
             }
 
-            $result[] = ['selector' => (string)$target['selector'], 'adapter' => $adapter, 'form' => $form];
+            $item = ['selector' => (string)$target['selector'], 'adapter' => $adapter, 'form' => $form];
+            // Field overrides for forms without Magento names, e.g. <item name="postcode">#company-zip</item>
+            if (!empty($target['fields']) && is_array($target['fields'])) {
+                $item['fields'] = array_map('strval', array_filter($target['fields'], 'is_scalar'));
+            }
+            $result[] = $item;
         }
 
         return $result;

@@ -70,7 +70,6 @@ define([
         instance = {written: {}, filling: false};
         client = new PlacesClient({
             apiKey: config.google.apiKey,
-            version: config.google.version,
             language: config.google.language,
             region: config.google.region,
             primaryTypes: config.google.primaryTypes,
@@ -183,6 +182,7 @@ define([
             selector: target.selector,
             adapter: adapters[target.adapter] ? target.adapter : 'dom-form',
             form: target.form,
+            fields: target.fields,
             config: config
         });
 
@@ -218,7 +218,11 @@ define([
      * Safe to call before that configuration has loaded: the target is queued until it arrives.
      * The form code must be registered in di.xml and enabled in the admin, like layout targets.
      *
-     * @param {{selector: string, form: string, adapter: (string|undefined)}} target
+     * "fields" (dom-form only) points field codes at the form's own inputs when they do not use Magento's
+     * names: {'street.0': '#street', suburb: '#suburb', city: '#city', postcode: '#zip', region_id: '#province',
+     * country_id: '#country'}. Values are selectors (looked up in the form, then the page) or elements.
+     *
+     * @param {{selector: string, form: string, adapter: (string|undefined), fields: (Object|undefined)}} target
      */
     bootstrap.addTarget = function (target) {
         if (!target || !target.selector) {

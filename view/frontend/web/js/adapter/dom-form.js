@@ -4,6 +4,8 @@
  * Adapter for server-rendered address forms (Magento_Customer::address/edit.phtml and similar).
  * Field codes resolve to form elements by name: "street.N" => N-th "street[]" input, "city" => [name="city"].
  * Targets starting with #, . or [ are CSS selectors scoped to the form.
+ * A target registered with "fields" ({city: '#billing-city', ...}) uses those elements instead, for forms
+ * whose inputs do not follow Magento's names.
  */
 define([
     'Vaimo_GoogleAddressSearchV2/js/core/address-mapper'
@@ -64,19 +66,34 @@ define([
         this.input = input;
         this.form = input.closest('form') || input.ownerDocument;
         this.formCode = target.form || null;
+        this.fields = target.fields || {};
     }
+
+    /** Field override from addTarget({fields: {...}}): an element, or a selector (form first, then page). */
+    DomFormAdapter.prototype.resolveField = function (field) {
+        if (typeof field !== 'string') {
+            return field || null;
+        }
+
+        return this.form.querySelector(field) || document.querySelector(field);
+    };
 
     DomFormAdapter.prototype.resolve = function (target) {
         var match = STREET.exec(target),
             lines;
 
+        if (Object.prototype.hasOwnProperty.call(this.fields, target)) {
+            return this.resolveField(this.fields[target]);
+        }
         if (SELECTOR.test(target)) {
             return this.form.querySelector(target);
         }
         if (match) {
             lines = this.form.querySelectorAll('[name="street[]"]');
 
-            return lines[Number(match[1])] || this.form.querySelector('[name="street[' + match[1] + ']"]');
+            // Forms without Magento street names (e.g. name="residential_street") search in their only street field
+            return lines[Number(match[1])] || this.form.querySelector('[name="street[' + match[1] + ']"]') ||
+                (match[1] === '0' ? this.input : null);
         }
 
         return this.form.querySelector('[name="' + escapeName(target) + '"]');
