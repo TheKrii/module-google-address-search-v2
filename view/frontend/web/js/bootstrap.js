@@ -69,7 +69,8 @@ define([
 
         instance = {written: {}, filling: false};
         client = new PlacesClient({
-            apiKey: config.google.apiKey,
+            apiKey: registration.apiKey || config.google.apiKey,
+            fallbackApiKey: registration.apiKey ? config.google.apiKey : null,
             language: config.google.language,
             region: config.google.region,
             primaryTypes: config.google.primaryTypes,
@@ -183,6 +184,7 @@ define([
             adapter: adapters[target.adapter] ? target.adapter : 'dom-form',
             form: target.form,
             fields: target.fields,
+            apiKey: target.apiKey || null,
             config: config
         });
 
@@ -222,7 +224,11 @@ define([
      * names: {'street.0': '#street', suburb: '#suburb', city: '#city', postcode: '#zip', region_id: '#province',
      * country_id: '#country'}. Values are selectors (looked up in the form, then the page) or elements.
      *
-     * @param {{selector: string, form: string, adapter: (string|undefined), fields: (Object|undefined)}} target
+     * "apiKey" lets a form use its own browser key (e.g. to see its usage separately in Google Cloud). It needs
+     * Places API (New); if Google rejects it, the form falls back to the module's key.
+     *
+     * @param {{selector: string, form: string, adapter: (string|undefined), fields: (Object|undefined),
+     *     apiKey: (string|undefined)}} target
      */
     bootstrap.addTarget = function (target) {
         if (!target || !target.selector) {

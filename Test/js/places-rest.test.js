@@ -12,7 +12,7 @@ let reply;
 
 global.fetch = async (url, init) => {
     calls.push({url, init, body: init.body ? JSON.parse(init.body) : null});
-    const {status, data} = reply(url);
+    const {status, data} = reply(url, init);
 
     return {ok: status < 400, status, statusText: 'x', json: async () => data};
 };
@@ -94,4 +94,31 @@ test('a 429 response backs off', async () => {
 
     await assert.rejects(client().suggest('10 Bree', []), (error) => error.kind === 'quota');
     assert.equal(client().availability(), 'quota');
+});
+
+test('a rejected form key falls back to the module key and keeps it for the page', async () => {
+    reply = (url, init) => init.headers['X-Goog-Api-Key'] === 'form-key'
+        ? {status: 403, data: {error: {code: 403, status: 'PERMISSION_DENIED', message: 'denied'}}}
+        : {status: 200, data: {suggestions: []}};
+
+    const options = {apiKey: 'form-key', fallbackApiKey: 'key-1', maxSuggestions: 5};
+    const items = await new PlacesClient(Object.assign({}, options)).suggest('10 Bree', []);
+
+    assert.deepEqual(items, []);
+    assert.deepEqual(calls.map((call) => call.init.headers['X-Goog-Api-Key']), ['form-key', 'key-1']);
+
+    calls.length = 0;
+    const second = new PlacesClient(Object.assign({}, options));
+
+    assert.equal(second.availability(), 'ok');
+    await second.suggest('12 Bree', []);
+    assert.deepEqual(calls.map((call) => call.init.headers['X-Goog-Api-Key']), ['key-1']);
+});
+
+test('a rejected module key is fatal even when a form key works elsewhere', async () => {
+    reply = () => ({status: 403, data: {error: {code: 403, status: 'PERMISSION_DENIED', message: 'denied'}}});
+
+    await assert.rejects(new PlacesClient({apiKey: 'key-1'}).suggest('10 Bree', []), {kind: 'fatal'});
+    assert.equal(new PlacesClient({apiKey: 'key-1'}).availability(), 'fatal');
+    assert.equal(new PlacesClient({apiKey: 'other'}).availability(), 'ok');
 });

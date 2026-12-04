@@ -38,7 +38,8 @@
         RPC_CODES = {7: 'PERMISSION_DENIED', 8: 'RESOURCE_EXHAUSTED', 16: 'UNAUTHENTICATED'},
         API = 'https://places.googleapis.com/v1/',
         shared = {
-            fatal: false,
+            /** Keys rejected by Google on this page (invalid, API not enabled, referrer not allowed) */
+            fatalKeys: {},
             quotaUntil: 0,
             quotaBackoff: 0
         };
@@ -55,7 +56,7 @@
         return error;
     }
 
-    function classify(error) {
+    function classify(error, apiKey) {
         // REST errors carry status ("PERMISSION_DENIED") and an HTTP code; JS library errors a gRPC code
         var code = error ? [RPC_CODES[error.code], error.status, error.code].filter(Boolean).join(' ') : '',
             text = String(code + ' ' + (error && error.message || error));
@@ -64,7 +65,7 @@
             return error;
         }
         if (FATAL.test(text)) {
-            shared.fatal = true;
+            shared.fatalKeys[apiKey || ''] = true;
 
             return gasError('fatal', text);
         }
@@ -257,6 +258,8 @@
     /**
      * @param {Object} options
      * @param {string} options.apiKey
+     * @param {string} [options.fallbackApiKey] Used once options.apiKey is rejected (a form's own key falls back
+     *                                          to the module key)
      * @param {string} [options.language]
      * @param {string} [options.region]
      * @param {string[]} [options.primaryTypes]
@@ -278,8 +281,26 @@
         this.stats = {requests: 0, cacheHits: 0, deadPrefixSkips: 0, details: 0, sessions: 0};
     }
 
+    /**
+     * Switches to the fallback key (the module key, when a form brings its own) once the current key is rejected.
+     *
+     * @return {boolean} true when the client can carry on with the fallback key
+     */
+    PlacesClient.prototype.useFallback = function () {
+        var fallback = this.options.fallbackApiKey;
+
+        if (!fallback || fallback === this.options.apiKey || shared.fatalKeys[fallback]) {
+            return false;
+        }
+        this.log('form key rejected, using the module key');
+        this.options.apiKey = fallback;
+        this.endSession();
+
+        return true;
+    };
+
     PlacesClient.prototype.availability = function () {
-        if (shared.fatal) {
+        if (shared.fatalKeys[this.options.apiKey || ''] && !this.useFallback()) {
             return 'fatal';
         }
         if (now() < shared.quotaUntil) {
@@ -421,7 +442,12 @@
 
             return items;
         }, function (error) {
-            throw classify(error);
+            var classified = classify(error, self.options.apiKey);
+
+            if (classified.kind === 'fatal' && self.useFallback()) {
+                return self.suggest(input, regions);
+            }
+            throw classified;
         });
     };
 
@@ -459,13 +485,18 @@
 
             return components.concat(locationComponents(place.location));
         }, function (error) {
-            throw classify(error);
+            var classified = classify(error, self.options.apiKey);
+
+            if (classified.kind === 'fatal' && self.useFallback()) {
+                return self.details(suggestion);
+            }
+            throw classified;
         });
     };
 
     /** Test helper: resets page-wide error state. */
     PlacesClient.resetSharedState = function () {
-        shared.fatal = false;
+        shared.fatalKeys = {};
         shared.quotaUntil = 0;
         shared.quotaBackoff = 0;
     };
