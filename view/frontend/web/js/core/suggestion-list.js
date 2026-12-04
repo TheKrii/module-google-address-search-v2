@@ -3,6 +3,7 @@
  *
  * Accessible suggestion listbox for a search input (WAI-ARIA combobox with listbox popup).
  * Plain DOM, no framework; the look is defined by the theme's CSS for the "vaimo-gas-v2" classes.
+ * Themes can add their own classes per element (e.g. utility classes) through SuggestionList.classes.
  * Text is always inserted as text nodes, never as HTML.
  */
 (function (root, factory) {
@@ -20,7 +21,17 @@
     'use strict';
 
     var B = 'vaimo-gas-v2',
-        uid = 0;
+        uid = 0,
+        classes = {};
+
+    /** BEM class of an element plus the extra classes a theme registered for it. */
+    function cls(name) {
+        return B + '__' + name + (classes[name] ? ' ' + classes[name] : '');
+    }
+
+    function extra(name) {
+        return (classes[name] || '').split(/\s+/).filter(Boolean);
+    }
 
     function el(tag, className, attributes) {
         var node = document.createElement(tag),
@@ -52,7 +63,7 @@
                 return;
             }
             fragment.appendChild(document.createTextNode(text.slice(cursor, match.start)));
-            strong = el('strong', B + '__match');
+            strong = el('strong', cls('match'));
             strong.appendChild(document.createTextNode(text.slice(match.start, match.end)));
             fragment.appendChild(strong);
             cursor = match.end;
@@ -84,22 +95,22 @@
                 stale.parentNode.removeChild(stale);
             });
 
-        this.root = el('div', B + '__dropdown', {hidden: 'hidden'});
-        this.list = el('ul', B + '__list', {
+        this.root = el('div', cls('dropdown'), {hidden: 'hidden'});
+        this.list = el('ul', cls('list'), {
             id: this.id + '-listbox',
             role: 'listbox',
             'aria-label': options.i18n.listLabel
         });
-        this.state = el('div', B + '__state');
-        this.footer = el('div', B + '__attribution');
+        this.state = el('div', cls('state'));
+        this.footer = el('div', cls('attribution'));
         this.footer.appendChild(el('span', B + '__attribution-text', {translate: 'no'}))
             .appendChild(document.createTextNode('Google Maps'));
-        this.live = el('div', B + '__live', {role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true'});
+        this.live = el('div', cls('live'), {role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true'});
 
         this.root.appendChild(this.list);
         this.root.appendChild(this.state);
         this.root.appendChild(this.footer);
-        host.classList.add(B + '__host');
+        host.classList.add.apply(host.classList, [B + '__host'].concat(extra('host')));
         host.insertBefore(this.root, input.nextSibling);
         host.insertBefore(this.live, this.root.nextSibling);
 
@@ -192,19 +203,19 @@
         this.root.classList.remove(B + '__dropdown--message');
 
         items.forEach(function (item, index) {
-            var option = el('li', B + '__option', {
+            var option = el('li', cls('option'), {
                     id: self.id + '-option-' + index,
                     role: 'option',
                     'aria-selected': 'false',
                     'data-index': String(index)
                 }),
-                main = el('span', B + '__main'),
+                main = el('span', cls('main')),
                 secondary;
 
             main.appendChild(highlighted(item.mainText, item.mainMatches));
             option.appendChild(main);
             if (item.secondaryText) {
-                secondary = el('span', B + '__secondary');
+                secondary = el('span', cls('secondary'));
                 secondary.appendChild(document.createTextNode(item.secondaryText));
                 option.appendChild(secondary);
             }
@@ -242,7 +253,9 @@
         this.active = index;
         for (i = 0; i < options.length; i++) {
             options[i].setAttribute('aria-selected', i === index ? 'true' : 'false');
-            options[i].classList.toggle(B + '__option--active', i === index);
+            [B + '__option--active'].concat(extra('optionActive')).forEach(function (name) {
+                options[i].classList.toggle(name, i === index);
+            });
         }
         if (index >= 0) {
             this.input.setAttribute('aria-activedescendant', options[index].id);
@@ -290,6 +303,12 @@
             this.input.removeAttribute(name);
         }, this);
     };
+
+    /**
+     * Extra classes per element, keyed by host, dropdown, list, option, optionActive, main, match, secondary,
+     * state, attribution and live. Set it before the first field attaches, e.g. from a RequireJS mixin.
+     */
+    SuggestionList.classes = classes;
 
     return SuggestionList;
 }));

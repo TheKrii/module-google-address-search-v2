@@ -106,6 +106,9 @@ wins (form + country > form > country > all).
 | Target Field | `street.0`, `city`, `region`, `#my-field` | Field code, or CSS selector scoped to the form |
 | Template | `{street_number} {route}` | `{type}`, `{type:short}`, `{a\|b}` fallbacks |
 
+The mapping can also be set from the command line as JSON, keyed by any row id:
+`bin/magento config:set vaimo_google_address_search_v2/fill/field_mapping '{"suburb":{"form":"","countries":"","field":"suburb","template":"{sublocality_level_1}"}}'`.
+
 Besides Google's address component types, templates can use `{latitude}` and `{longitude}` (7 decimals)
 to fill coordinate fields, e.g. custom address attributes. The details request then also asks for
 `location` (same Essentials tier); without such a mapping it is not requested.
@@ -208,3 +211,27 @@ node --test Test/js/address-mapper.test.js Test/js/places-client.test.js Test/js
 
 Styles are in `view/frontend/web/css/source/_module.less` and compile into Luma's `styles-m.css`. After
 changing them in developer mode, rebuild the theme, e.g. `grunt clean:luma exec:luma less:luma`.
+
+### Other themes (e.g. Tailwind)
+
+Themes that don't compile Luma LESS can add their own classes per element from a RequireJS mixin on
+`Vaimo_GoogleAddressSearchV2/js/core/suggestion-list`. The BEM classes stay, the extra ones are appended:
+
+```js
+define(function () {
+    return function (SuggestionList) {
+        Object.assign(SuggestionList.classes, {
+            dropdown: 'absolute left-0 right-0 top-full z-101 rounded-2xl border bg-white',
+            option: 'px-4 py-3 cursor-pointer',
+            optionActive: 'bg-gray-100',
+            live: 'sr-only'
+        });
+
+        return SuggestionList;
+    };
+});
+```
+
+Keys: `host`, `dropdown`, `list`, `option`, `optionActive`, `main`, `match`, `secondary`, `state`, `attribution`,
+`live`. Don't give the dropdown or attribution a display class, as they are hidden with the `hidden` attribute.
+
