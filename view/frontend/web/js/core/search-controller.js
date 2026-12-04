@@ -69,6 +69,7 @@
             },
             focus: function () {
                 clearTimeout(self.blurTimer);
+                self.handleFocus();
             }
         };
 
@@ -123,6 +124,26 @@
         }
 
         this.schedule(this.options.debounceMs);
+    };
+
+    /**
+     * Coming back to a field whose text was searched shows the suggestions again without retyping:
+     * the closed list still holds them, otherwise the search reruns (answered from memory within a session).
+     * Not after a selection, where the text is the chosen address.
+     */
+    SearchController.prototype.handleFocus = function () {
+        var value = normalize(this.input.value);
+
+        if (this.disabled || this.picking || this.suppressPrefix !== null || this.options.list.isOpen() ||
+            value.length < this.options.minChars || value !== this.lastValue) {
+            return;
+        }
+
+        if (this.options.list.hasItems()) {
+            this.options.list.open();
+        } else {
+            this.schedule(0);
+        }
     };
 
     SearchController.prototype.schedule = function (delay) {

@@ -32,25 +32,30 @@ function fakeList() {
     return {
         items: [],
         active: -1,
-        open: false,
+        shown: false,
+        reopened: 0,
         messages: [],
         showItems(items) {
             this.items = items;
-            this.open = true;
+            this.shown = true;
         },
         showMessage(kind) {
             this.messages.push(kind);
-            this.open = true;
+            this.shown = true;
         },
         clear() {
             this.items = [];
-            this.open = false;
+            this.shown = false;
         },
         close() {
-            this.open = false;
+            this.shown = false;
+        },
+        open() {
+            this.shown = true;
+            this.reopened++;
         },
         isOpen() {
-            return this.open;
+            return this.shown;
         },
         hasItems() {
             return this.items.length > 0;
@@ -287,5 +292,52 @@ test('populating the field during selection does not start a new search', async 
     await controller.pick({mainText: 'Loop Street'});
     clock.tick(1000);
 
+    assert.equal(calls.length, 1);
+});
+
+test('focusing the field again shows the previous suggestions without a new request', async () => {
+    const {input, list, calls, pending} = setup();
+
+    input.type('123 Cape Town');
+    clock.tick(300);
+    pending[0].resolve([{id: 'a', mainText: '123 Cape Town'}]);
+    await flush();
+    list.close();
+
+    input.dispatchEvent(new Event('focus'));
+
+    assert.equal(list.isOpen(), true);
+    assert.equal(list.reopened, 1);
+    assert.equal(calls.length, 1);
+});
+
+test('focusing the field again searches when the list closed before results arrived', () => {
+    const {input, list, calls} = setup();
+
+    input.type('123 Cape Town');
+    list.clear();
+    clock.tick(300);
+    calls.length = 0;
+
+    input.dispatchEvent(new Event('focus'));
+    clock.tick(0);
+
+    assert.deepEqual(calls, ['123 Cape Town']);
+});
+
+test('focusing the field after a selection does not reopen suggestions', async () => {
+    const {input, list, calls, pending, controller} = setup();
+
+    input.type('123 Cape Town');
+    clock.tick(300);
+    pending[0].resolve([{id: 'a', mainText: '123 Cape Town'}]);
+    await flush();
+    await controller.pick(list.items[0]);
+    list.close();
+
+    input.dispatchEvent(new Event('focus'));
+    clock.tick(300);
+
+    assert.equal(list.isOpen(), false);
     assert.equal(calls.length, 1);
 });
