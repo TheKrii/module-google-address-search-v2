@@ -30,9 +30,11 @@
     var CACHE_LIMIT = 50,
         QUOTA_BACKOFF_MIN = 30000,
         QUOTA_BACKOFF_MAX = 600000,
-        FATAL = /REQUEST_DENIED|PERMISSION_DENIED|INVALID_ARGUMENT.*key|API_KEY|ApiNotActivated|ApiTargetBlocked|RefererNotAllowed|InvalidKey|not authorized|has not been used|is disabled|billing/i,
+        FATAL = /REQUEST_DENIED|PERMISSION_DENIED|UNAUTHENTICATED|INVALID_ARGUMENT.*key|API_KEY|ApiNotActivated|ApiTargetBlocked|RefererNotAllowed|InvalidKey|not authorized|has not been used|is disabled|billing/i,
         QUOTA = /OVER_QUERY_LIMIT|RESOURCE_EXHAUSTED|QUOTA|rate.?limit|\b429\b/i,
         KEY_PATTERN = /AIza[0-9A-Za-z_\-]{20,}/g,
+        /** Places API (New) rejects with an RpcError carrying a numeric gRPC status code. */
+        RPC_CODES = {7: 'PERMISSION_DENIED', 8: 'RESOURCE_EXHAUSTED', 16: 'UNAUTHENTICATED'},
         shared = {
             loaders: {},
             fatal: false,
@@ -55,7 +57,8 @@
     }
 
     function classify(error) {
-        var text = String((error && (error.code || error.status || '')) + ' ' + (error && error.message || error));
+        var code = error && (RPC_CODES[error.code] || error.code || error.status || ''),
+            text = String(code + ' ' + (error && error.message || error));
 
         if (error && error.kind) {
             return error;

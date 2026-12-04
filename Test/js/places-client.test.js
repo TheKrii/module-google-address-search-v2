@@ -159,6 +159,11 @@ test('auth errors disable all clients on the page without further requests', asy
     assert.equal(fake.requests.length, 1);
 });
 
+test('Places API (New) permission errors (gRPC code 7) are fatal', async () => {
+    fake.error = Object.assign(new Error('Permission denied on the service.'), {name: 'RpcError', code: 7});
+    await assert.rejects(client().suggest('Brivibas', []), {kind: 'fatal'});
+});
+
 test('quota errors back off before sending again', async () => {
     const c = client();
 
