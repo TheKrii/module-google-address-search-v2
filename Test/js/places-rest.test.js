@@ -96,26 +96,29 @@ test('a 429 response backs off', async () => {
     assert.equal(client().availability(), 'quota');
 });
 
-test('a rejected form key falls back to the module key and keeps it for the page', async () => {
-    reply = (url, init) => init.headers['X-Goog-Api-Key'] === 'form-key'
-        ? {status: 403, data: {error: {code: 403, status: 'PERMISSION_DENIED', message: 'denied'}}}
-        : {status: 200, data: {suggestions: []}};
+test('place returns components, location and types for location search', async () => {
+    reply = (url) => url.includes('places:autocomplete') ? {status: 200, data: {suggestions: [
+        {placePrediction: {placeId: 'p2', text: {text: 'Sandton, Johannesburg'}}}
+    ]}} : {status: 200, data: {
+        addressComponents: [{longText: 'Sandton', shortText: 'Sandton', types: ['sublocality']}],
+        location: {latitude: -26.1, longitude: 28.05},
+        types: ['sublocality', 'political']
+    }};
 
-    const options = {apiKey: 'form-key', fallbackApiKey: 'key-1', maxSuggestions: 5};
-    const items = await new PlacesClient(Object.assign({}, options)).suggest('10 Bree', []);
+    const places = client();
+    const [item] = await places.suggest('Sandton', ['ZA']);
+    const result = await places.place(item, ['addressComponents', 'location', 'types']);
 
-    assert.deepEqual(items, []);
-    assert.deepEqual(calls.map((call) => call.init.headers['X-Goog-Api-Key']), ['form-key', 'key-1']);
-
-    calls.length = 0;
-    const second = new PlacesClient(Object.assign({}, options));
-
-    assert.equal(second.availability(), 'ok');
-    await second.suggest('12 Bree', []);
-    assert.deepEqual(calls.map((call) => call.init.headers['X-Goog-Api-Key']), ['key-1']);
+    assert.equal(calls[1].init.headers['X-Goog-FieldMask'], 'addressComponents,location,types');
+    assert.deepEqual(result, {
+        components: [{long: 'Sandton', short: 'Sandton', types: ['sublocality']}],
+        location: {lat: -26.1, lng: 28.05},
+        types: ['sublocality', 'political']
+    });
+    assert.equal(places.token, null);
 });
 
-test('a rejected module key is fatal even when a form key works elsewhere', async () => {
+test('a rejected key is fatal for that key only', async () => {
     reply = () => ({status: 403, data: {error: {code: 403, status: 'PERMISSION_DENIED', message: 'denied'}}});
 
     await assert.rejects(new PlacesClient({apiKey: 'key-1'}).suggest('10 Bree', []), {kind: 'fatal'});

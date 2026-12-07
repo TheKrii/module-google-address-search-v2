@@ -144,6 +144,7 @@
                 request.fields.join(',')).then(function (data) {
                 self.addressComponents = data.addressComponents || [];
                 self.location = data.location ? {lat: data.location.latitude, lng: data.location.longitude} : null;
+                self.types = data.types || [];
 
                 return {place: self};
             });
@@ -258,8 +259,6 @@
     /**
      * @param {Object} options
      * @param {string} options.apiKey
-     * @param {string} [options.fallbackApiKey] Used once options.apiKey is rejected (a form's own key falls back
-     *                                          to the module key)
      * @param {string} [options.language]
      * @param {string} [options.region]
      * @param {string[]} [options.primaryTypes]
@@ -281,26 +280,8 @@
         this.stats = {requests: 0, cacheHits: 0, deadPrefixSkips: 0, details: 0, sessions: 0};
     }
 
-    /**
-     * Switches to the fallback key (the module key, when a form brings its own) once the current key is rejected.
-     *
-     * @return {boolean} true when the client can carry on with the fallback key
-     */
-    PlacesClient.prototype.useFallback = function () {
-        var fallback = this.options.fallbackApiKey;
-
-        if (!fallback || fallback === this.options.apiKey || shared.fatalKeys[fallback]) {
-            return false;
-        }
-        this.log('form key rejected, using the module key');
-        this.options.apiKey = fallback;
-        this.endSession();
-
-        return true;
-    };
-
     PlacesClient.prototype.availability = function () {
-        if (shared.fatalKeys[this.options.apiKey || ''] && !this.useFallback()) {
+        if (shared.fatalKeys[this.options.apiKey || '']) {
             return 'fatal';
         }
         if (now() < shared.quotaUntil) {
@@ -442,21 +423,19 @@
 
             return items;
         }, function (error) {
-            var classified = classify(error, self.options.apiKey);
-
-            if (classified.kind === 'fatal' && self.useFallback()) {
-                return self.suggest(input, regions);
-            }
-            throw classified;
+            throw classify(error, self.options.apiKey);
         });
     };
 
     /**
      * Fetches only the requested fields of the selected place and concludes the session.
      *
-     * @return {Promise<Array<{long: string, short: string, types: string[]}>>}
+     * @param {Object} suggestion
+     * @param {string[]} [fields] Place Details fields, defaults to options.detailFields
+     * @return {Promise<{components: Array<{long: string, short: string, types: string[]}>,
+     *     location: ?{lat: number, lng: number}, types: string[]}>}
      */
-    PlacesClient.prototype.details = function (suggestion) {
+    PlacesClient.prototype.place = function (suggestion, fields) {
         var self = this,
             state = this.availability(),
             place;
@@ -471,26 +450,35 @@
             self.stats.details++;
             self.log('place details request');
 
-            return place.fetchFields({fields: self.options.detailFields || ['addressComponents']});
+            return place.fetchFields({fields: fields || self.options.detailFields || ['addressComponents']});
         }).then(function () {
-            var components = (place.addressComponents || []).map(function (component) {
-                return {
-                    long: component.longText || '',
-                    short: component.shortText || '',
-                    types: component.types || []
-                };
-            });
-
             self.endSession();
 
-            return components.concat(locationComponents(place.location));
+            return {
+                components: (place.addressComponents || []).map(function (component) {
+                    return {
+                        long: component.longText || '',
+                        short: component.shortText || '',
+                        types: component.types || []
+                    };
+                }),
+                location: place.location || null,
+                types: place.types || []
+            };
         }, function (error) {
-            var classified = classify(error, self.options.apiKey);
+            throw classify(error, self.options.apiKey);
+        });
+    };
 
-            if (classified.kind === 'fatal' && self.useFallback()) {
-                return self.details(suggestion);
-            }
-            throw classified;
+    /**
+     * Address components of the selected place, plus {latitude}/{longitude} pseudo components when "location"
+     * was requested.
+     *
+     * @return {Promise<Array<{long: string, short: string, types: string[]}>>}
+     */
+    PlacesClient.prototype.details = function (suggestion) {
+        return this.place(suggestion).then(function (result) {
+            return result.components.concat(locationComponents(result.location));
         });
     };
 

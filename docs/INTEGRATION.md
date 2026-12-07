@@ -163,9 +163,6 @@ Notes:
 - If the field already has focus when you call it, address search attaches immediately.
 - Without the configuration on the page (module disabled for the store view, no API key, V1 still enabled,
   or the form not enabled in the admin), `addTarget()` does nothing and the field stays a normal input.
-- `apiKey` (optional) gives the form its own browser key, e.g. to see its usage separately in Google Cloud.
-  The key needs Places API (New) and the same referrer restrictions. When Google rejects it, the form
-  switches to the module's key for the rest of the page view, so a wrong form key never breaks the field.
 - Do not build the configuration yourself in JavaScript; the layout block provides the validated settings,
   the field mapping and the browser key.
 
@@ -242,6 +239,36 @@ Field codes not listed keep the normal lookup by name. **Without JavaScript**, i
 | B2B Company Address | | `[data-role="city"]` | `{locality}` |
 
 Rows for a specific form win over the default rows for all forms.
+
+## Location search (store locator, find in store)
+
+For a search box that should return a place rather than fill an address form, use
+`Vaimo_GoogleAddressSearchV2/js/place-search`. It uses the module's key, suggestion list and cost controls, and
+needs only the configuration handle on the page (no form code):
+
+```xml
+<update handle="vaimo_google_address_search_v2_config"/>
+```
+
+```js
+define(['Vaimo_GoogleAddressSearchV2/js/place-search'], function (placeSearch) {
+    'use strict';
+
+    // Suggestions under the input; the chosen place comes back with its location and types
+    placeSearch.attach('store-search-input', {
+        countries: ['ZA'],
+        onSelect: function (place) {
+            // place = {name, text, components: [{long, short, types}], location: {lat, lng}, types}
+        }
+    });
+
+    // Typed text without a pick: the first suggestion's place, or null
+    placeSearch.geocode('Sandton', {countries: ['ZA']}).then(function (place) {});
+});
+```
+
+Each pick or `geocode()` is one autocomplete session plus one Place Details (Essentials) request for
+`addressComponents`, `location` and `types`.
 
 ## Troubleshooting
 
