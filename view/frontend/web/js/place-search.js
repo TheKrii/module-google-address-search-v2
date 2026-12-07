@@ -17,7 +17,9 @@ define([
 
     // Place Details Essentials only
     var FIELDS = ['addressComponents', 'location', 'types'],
-        attached = new WeakMap();
+        attached = new WeakMap(),
+        byId = {},
+        latest = {};
 
     function log(config) {
         return function (message) {
@@ -59,62 +61,109 @@ define([
         };
     }
 
+    /**
+     * Notifies bindings (Knockout value/textInput, jQuery handlers) of the picked text
+     *
+     * @param {HTMLInputElement} element
+     */
+    function dispatch(element) {
+        ['input', 'change'].forEach(function (type) {
+            element.dispatchEvent(new Event(type, {bubbles: true}));
+        });
+    }
+
+    function setUp(element, options) {
+        if (!element || attached.has(element)) {
+            return;
+        }
+        attached.set(element, true);
+
+        bootstrap.onConfig(function (config) {
+            var client = createClient(config, options),
+                list,
+                controller;
+
+            if (client.availability() === 'fatal') {
+                return;
+            }
+
+            list = new SuggestionList(element, {
+                i18n: config.i18n,
+                onPick: function (item) {
+                    controller.pick(item);
+                }
+            });
+
+            controller = new SearchController(element, {
+                client: client,
+                list: list,
+                minChars: config.search.minChars,
+                debounceMs: config.search.debounceMs,
+                minIntervalMs: config.search.minIntervalMs,
+                log: log(config),
+                getRegions: function () {
+                    return regions(options);
+                },
+                onPick: function (item) {
+                    return client.place(item).then(function (result) {
+                        // The controller ignores these events while it is picking
+                        element.value = item.text;
+                        dispatch(element);
+                        options.onSelect(toPlace(item, result));
+                    });
+                },
+                onCleared: function () {
+                    client.endSession();
+                }
+            });
+
+            if (config.search.disableBrowserAutofill) {
+                element.setAttribute('autocomplete', 'off');
+            }
+        });
+    }
+
     return {
         /**
          * Shows suggestions under the input and calls back with the chosen place.
+         * With an element id, every element rendered with that id gets suggestions when it is focused.
          *
          * @param {HTMLInputElement|string} input Element or element id
          * @param {{countries: (string[]|string|undefined), types: (string[]|undefined), onSelect: Function}} options
          */
         attach: function (input, options) {
-            var element = typeof input === 'string' ? document.getElementById(input) : input;
+            if (typeof input !== 'string') {
+                setUp(input, options);
 
-            if (!element || attached.has(element)) {
                 return;
             }
-            attached.set(element, true);
 
-            bootstrap.onConfig(function (config) {
-                var client = createClient(config, options),
-                    list,
-                    controller;
-
-                if (client.availability() === 'fatal') {
-                    return;
-                }
-
-                list = new SuggestionList(element, {
-                    i18n: config.i18n,
-                    onPick: function (item) {
-                        controller.pick(item);
-                    }
-                });
-
-                controller = new SearchController(element, {
-                    client: client,
-                    list: list,
-                    minChars: config.search.minChars,
-                    debounceMs: config.search.debounceMs,
-                    minIntervalMs: config.search.minIntervalMs,
-                    log: log(config),
-                    getRegions: function () {
-                        return regions(options);
+            // Knockout can render the field more than once (e.g. checkout after choosing a shipping method), so attach
+            // to whichever element has the id when it gets focus, like address search targets. The latest call wins.
+            if (!byId[input]) {
+                // Stable proxy, so elements set up earlier use the latest options
+                byId[input] = {
+                    get countries() {
+                        return latest[input].countries;
                     },
-                    onPick: function (item) {
-                        return client.place(item).then(function (result) {
-                            element.value = item.text;
-                            options.onSelect(toPlace(item, result));
-                        });
+                    get types() {
+                        return latest[input].types;
                     },
-                    onCleared: function () {
-                        client.endSession();
+                    onSelect: function (place) {
+                        latest[input].onSelect(place);
                     }
-                });
+                };
+                document.addEventListener('focusin', function (event) {
+                    if (event.target && event.target.id === input) {
+                        setUp(event.target, byId[input]);
+                    }
+                }, true);
+            }
+            latest[input] = options;
 
-                if (config.search.disableBrowserAutofill) {
-                    element.setAttribute('autocomplete', 'off');
-                }
-            });
+            if (document.activeElement && document.activeElement.id === input) {
+                setUp(document.activeElement, byId[input]);
+            }
         },
 
         /**
