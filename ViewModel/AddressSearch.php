@@ -78,11 +78,12 @@ class AddressSearch implements ArgumentInterface
             'i18n' => [
                 'listLabel' => (string)__('Address suggestions'),
                 'loading' => (string)__('Searching addresses…'),
-                'noResults' => (string)__('No matching addresses. Keep typing or enter the address manually.'),
+                'noResults' => (string)__('No matching addresses found.'),
                 'error' => (string)__('Address suggestions are unavailable right now. Please enter the address manually.'),
                 'resultsOne' => (string)__('1 address suggestion available. Use the up and down arrow keys to review it.'),
                 'resultsMany' => (string)__('%1 address suggestions available. Use the up and down arrow keys to review them.'),
                 'filled' => (string)__('Address fields were filled in. Please review them.'),
+                'attribution' => (string)__('Powered by Google'),
             ],
         ];
     }

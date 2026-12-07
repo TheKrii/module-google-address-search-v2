@@ -103,8 +103,8 @@
         });
         this.state = el('div', cls('state'));
         this.footer = el('div', cls('attribution'));
-        this.footer.appendChild(el('span', B + '__attribution-text', {translate: 'no'}))
-            .appendChild(document.createTextNode('Google Maps'));
+        this.footer.appendChild(el('span', B + '__attribution-text'))
+            .appendChild(document.createTextNode(options.i18n.attribution || 'Powered by Google'));
         this.live = el('div', cls('live'), {role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true'});
 
         this.root.appendChild(this.list);
