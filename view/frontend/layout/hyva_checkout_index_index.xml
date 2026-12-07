@@ -1,0 +1,58 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Vaimo Group. All rights reserved.
+ */
+-->
+<!--
+    Address search on the Hyvä Checkout (hyva-themes/magento2-hyva-checkout), whose page handle is hyva_checkout_index_index.
+    Alpine (Hyvä), no RequireJS: the same block and glue as the Vaimo Checkout, with Hyvä's field selectors. Form codes
+    hyva_checkout_shipping and hyva_checkout_billing (etc/di.xml).
+    Hyvä renders each address form as <form id="shipping"> / <form id="billing"> (the namespace of the form) with inputs named
+    street[0], street[1], city, postcode, country_id and region (a select once the country has a region list), each bound
+    with wire:model.defer. The selectors are read from the package's templates and PHP; see docs/hyva-checkout.md.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceContainer name="before.body.end">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="vaimo.gas.v2.hyva_checkout"
+                   template="Vaimo_GoogleAddressSearchV2::init-bound.phtml">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Vaimo\GoogleAddressSearchV2\ViewModel\AddressSearch</argument>
+                    <argument name="drivers" xsi:type="array">
+                        <item name="hyva_checkout" xsi:type="string">Vaimo_GoogleAddressSearchV2/js/compat/driver/hyva-checkout</item>
+                    </argument>
+                    <argument name="targets" xsi:type="array">
+                        <item name="shipping" xsi:type="array">
+                            <item name="selector" xsi:type="string">form#shipping input[name="street[0]"]</item>
+                            <item name="adapter" xsi:type="string">dom-form</item>
+                            <item name="form" xsi:type="string">hyva_checkout_shipping</item>
+                            <item name="fields" xsi:type="array">
+                                <item name="street.0" xsi:type="string">input[name="street[0]"]</item>
+                                <item name="street.1" xsi:type="string">input[name="street[1]"]</item>
+                                <item name="city" xsi:type="string">[name="city"]</item>
+                                <item name="postcode" xsi:type="string">[name="postcode"]</item>
+                                <item name="country_id" xsi:type="string">[name="country_id"]</item>
+                                <item name="region" xsi:type="string">[name="region"]</item>
+                            </item>
+                        </item>
+                        <item name="billing" xsi:type="array">
+                            <item name="selector" xsi:type="string">form#billing input[name="street[0]"]</item>
+                            <item name="adapter" xsi:type="string">dom-form</item>
+                            <item name="form" xsi:type="string">hyva_checkout_billing</item>
+                            <item name="fields" xsi:type="array">
+                                <item name="street.0" xsi:type="string">input[name="street[0]"]</item>
+                                <item name="street.1" xsi:type="string">input[name="street[1]"]</item>
+                                <item name="city" xsi:type="string">[name="city"]</item>
+                                <item name="postcode" xsi:type="string">[name="postcode"]</item>
+                                <item name="country_id" xsi:type="string">[name="country_id"]</item>
+                                <item name="region" xsi:type="string">[name="region"]</item>
+                            </item>
+                        </item>
+                    </argument>
+                </arguments>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

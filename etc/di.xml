@@ -25,6 +25,10 @@
                 <item name="checkout_shipping" xsi:type="string" translatable="true">Checkout Shipping Address</item>
                 <item name="checkout_billing" xsi:type="string" translatable="true">Checkout Billing Address</item>
                 <item name="multishipping_address" xsi:type="string" translatable="true">Multishipping Address Forms</item>
+                <item name="vaimo_checkout_shipping" xsi:type="string" translatable="true">Vaimo Checkout Shipping Address</item>
+                <item name="vaimo_checkout_billing" xsi:type="string" translatable="true">Vaimo Checkout Billing Address</item>
+                <item name="hyva_checkout_shipping" xsi:type="string" translatable="true">Hyvä Checkout Shipping Address</item>
+                <item name="hyva_checkout_billing" xsi:type="string" translatable="true">Hyvä Checkout Billing Address</item>
             </argument>
         </arguments>
     </type>

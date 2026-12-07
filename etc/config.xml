@@ -9,7 +9,7 @@
         <vaimo_google_address_search_v2>
             <general>
                 <enabled>0</enabled>
-                <forms>customer_address,checkout_shipping,checkout_billing,multishipping_address</forms>
+                <forms>customer_address,checkout_shipping,checkout_billing,multishipping_address,vaimo_checkout_shipping,vaimo_checkout_billing,hyva_checkout_shipping,hyva_checkout_billing</forms>
                 <debug>0</debug>
             </general>
             <google_api>

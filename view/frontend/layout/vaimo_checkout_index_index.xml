@@ -1,0 +1,60 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright © Vaimo Group. All rights reserved.
+ */
+-->
+<!--
+    Address search on the Vaimo Checkout (Vaimo_Checkout, /vcheckout): Alpine and Magewire, no RequireJS. The block prints
+    one hidden element with the configuration and js/compat/alpine-glue.js; it must come before Magewire's own script so
+    the Alpine component is registered in time. Form codes vaimo_checkout_shipping and vaimo_checkout_billing (etc/di.xml).
+    The fields are the checkout's own (data-vc-input), found inside the form of the focused street line; the driver
+    js/compat/driver/vaimo-checkout.js writes a picked place to the checkout's address component, one update, one save.
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <body>
+        <referenceContainer name="before.body.end">
+            <block class="Magento\Framework\View\Element\Template"
+                   name="vaimo.gas.v2.vaimo_checkout"
+                   template="Vaimo_GoogleAddressSearchV2::init-bound.phtml"
+                   before="magewire">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Vaimo\GoogleAddressSearchV2\ViewModel\AddressSearch</argument>
+                    <argument name="drivers" xsi:type="array">
+                        <item name="vaimo_checkout" xsi:type="string">Vaimo_GoogleAddressSearchV2/js/compat/driver/vaimo-checkout</item>
+                    </argument>
+                    <argument name="targets" xsi:type="array">
+                        <item name="shipping" xsi:type="array">
+                            <item name="selector" xsi:type="string">#vc-shipping-address-street-0</item>
+                            <item name="adapter" xsi:type="string">dom-form</item>
+                            <item name="form" xsi:type="string">vaimo_checkout_shipping</item>
+                            <item name="fields" xsi:type="array">
+                                <item name="street.0" xsi:type="string">[data-vc-input="street"][data-vc-line="0"]</item>
+                                <item name="street.1" xsi:type="string">[data-vc-input="street"][data-vc-line="1"]</item>
+                                <item name="city" xsi:type="string">[data-vc-input="city"]</item>
+                                <item name="postcode" xsi:type="string">[data-vc-input="postcode"]</item>
+                                <item name="country_id" xsi:type="string">[data-vc-input="country_id"]</item>
+                                <item name="region_id" xsi:type="string">[data-vc-input="region_id"]</item>
+                                <item name="region" xsi:type="string">[data-vc-input="region"]</item>
+                            </item>
+                        </item>
+                        <item name="billing" xsi:type="array">
+                            <item name="selector" xsi:type="string">#vc-billing-address-street-0</item>
+                            <item name="adapter" xsi:type="string">dom-form</item>
+                            <item name="form" xsi:type="string">vaimo_checkout_billing</item>
+                            <item name="fields" xsi:type="array">
+                                <item name="street.0" xsi:type="string">[data-vc-input="street"][data-vc-line="0"]</item>
+                                <item name="street.1" xsi:type="string">[data-vc-input="street"][data-vc-line="1"]</item>
+                                <item name="city" xsi:type="string">[data-vc-input="city"]</item>
+                                <item name="postcode" xsi:type="string">[data-vc-input="postcode"]</item>
+                                <item name="country_id" xsi:type="string">[data-vc-input="country_id"]</item>
+                                <item name="region_id" xsi:type="string">[data-vc-input="region_id"]</item>
+                                <item name="region" xsi:type="string">[data-vc-input="region"]</item>
+                            </item>
+                        </item>
+                    </argument>
+                </arguments>
+            </block>
+        </referenceContainer>
+    </body>
+</page>

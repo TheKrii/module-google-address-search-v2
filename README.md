@@ -4,8 +4,9 @@ Address autocomplete for Magento 2 storefront address forms, built on **Google P
 A rewrite of `Vaimo_GoogleAddressSearch` (V1) with the same purpose (search an address, fill the form)
 and a focus on API cost, performance and maintainability.
 
-Supported forms (Luma): customer address book, checkout shipping and billing addresses, multishipping
-address forms.
+Supported forms: customer address book, Luma checkout shipping and billing addresses, multishipping
+address forms (Luma, RequireJS), and the Vaimo Checkout and Hyvä Checkout (Alpine, no RequireJS: see
+[docs/CHECKOUTS.md](docs/CHECKOUTS.md)).
 
 ## Installation
 
@@ -206,7 +207,7 @@ then set *V1 Enabled = No*. V2 activates automatically once V1 is off for that s
 ## Tests
 
 ```bash
-node --test Test/js/address-mapper.test.js Test/js/places-client.test.js Test/js/search-controller.test.js
+node --test Test/js/*.test.js
 ```
 
 ## Luma styles

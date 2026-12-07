@@ -1,0 +1,39 @@
+<?php
+/**
+ * Copyright © Vaimo Group. All rights reserved.
+ */
+/**
+ * Address search for checkouts that have Alpine but no RequireJS (Vaimo Checkout, Hyvä Checkout). One hidden
+ * element carries the configuration as a data attribute (nothing inline runs, so a strict CSP needs no nonce);
+ * js/compat/alpine-glue.js reads it and starts address search on the first focus of a target field.
+ * Prints nothing when the module is disabled, has no key, or none of the block's target forms is enabled.
+ *
+ * Block arguments: view_model (ViewModel\AddressSearch), targets (selector, form, fields per target),
+ * drivers (AMD ids of the checkout's form driver), skip_in_frame (default true).
+ *
+ * @var \Magento\Framework\View\Element\Template $block
+ * @var \Magento\Framework\Escaper $escaper
+ */
+
+/** @var \Vaimo\GoogleAddressSearchV2\ViewModel\AddressSearch $viewModel */
+$viewModel = $block->getData('view_model');
+$config = $viewModel->getJsConfig((array)$block->getData('targets'));
+
+if ($config === null) {
+    return;
+}
+
+$web = static fn (string $path): string => $block->getViewFileUrl('Vaimo_GoogleAddressSearchV2::' . $path);
+$payload = [
+    'init' => $config,
+    'drivers' => array_values((array)$block->getData('drivers')),
+    'skipInFrame' => $block->getData('skip_in_frame') !== false,
+    'assets' => [
+        'base' => substr($web('js/bootstrap.js'), 0, -strlen('js/bootstrap.js')),
+        'loader' => $web('js/compat/amd-loader.js'),
+        'css' => $web('css/plain.css'),
+    ],
+];
+?>
+<div hidden x-data="vaimoGasV2" data-vaimo-gas-v2="<?= $escaper->escapeHtmlAttr($viewModel->serialize($payload)) ?>"></div>
+<script src="<?= $escaper->escapeUrl($web('js/compat/alpine-glue.js')) ?>"></script>
