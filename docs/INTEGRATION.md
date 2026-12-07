@@ -240,35 +240,19 @@ Field codes not listed keep the normal lookup by name. **Without JavaScript**, i
 
 Rows for a specific form win over the default rows for all forms.
 
-## Location search (store locator, find in store)
+## Your own search box
 
-For a search box that should return a place rather than fill an address form, use
-`Vaimo_GoogleAddressSearchV2/js/place-search`. It uses the module's key, suggestion list and cost controls, and
-needs only the configuration handle on the page (no form code):
+For a search box that is not an address form (it needs a place, not filled fields), build on the module's
+parts instead of its form drivers, so it shares the key, suggestion list and cost controls. Add the
+configuration handle to the page:
 
 ```xml
 <update handle="vaimo_google_address_search_v2_config"/>
 ```
 
-```js
-define(['Vaimo_GoogleAddressSearchV2/js/place-search'], function (placeSearch) {
-    'use strict';
-
-    // Suggestions under the input; the chosen place comes back with its location and types
-    placeSearch.attach('store-search-input', {
-        countries: ['ZA'],
-        onSelect: function (place) {
-            // place = {name, text, components: [{long, short, types}], location: {lat, lng}, types}
-        }
-    });
-
-    // Typed text without a pick: the first suggestion's place, or null
-    placeSearch.geocode('Sandton', {countries: ['ZA']}).then(function (place) {});
-});
-```
-
-Each pick or `geocode()` is one autocomplete session plus one Place Details (Essentials) request for
-`addressComponents`, `location` and `types`.
+Then wait for the configuration with `bootstrap.onConfig()` and use `core/places-client` (`suggest()`,
+`place()` for components, location and types), `core/suggestion-list` and `core/search-controller`.
+`onConfig()` never calls back when the module is disabled for the store view or has no key.
 
 ## Troubleshooting
 
