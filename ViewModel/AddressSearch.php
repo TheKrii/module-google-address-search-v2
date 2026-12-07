@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace Vaimo\GoogleAddressSearchV2\ViewModel;
 
+use Magento\Framework\View\Asset\Repository as AssetRepository;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 use Magento\Store\Model\StoreManagerInterface;
 use Vaimo\GoogleAddressSearchV2\Model\Config;
@@ -22,7 +23,8 @@ class AddressSearch implements ArgumentInterface
 
     public function __construct(
         private readonly Config $config,
-        private readonly StoreManagerInterface $storeManager
+        private readonly StoreManagerInterface $storeManager,
+        private readonly AssetRepository $assetRepository
     ) {
     }
 
@@ -84,6 +86,9 @@ class AddressSearch implements ArgumentInterface
                 'resultsMany' => (string)__('%1 address suggestions available. Use the up and down arrow keys to review them.'),
                 'filled' => (string)__('Address fields were filled in. Please review them.'),
                 'attribution' => (string)__('Powered by Google'),
+                'attributionLogo' => $this->assetRepository->getUrl(
+                    'Vaimo_GoogleAddressSearchV2::images/powered-by-google.png'
+                ),
             ],
         ];
     }

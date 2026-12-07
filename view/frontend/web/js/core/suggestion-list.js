@@ -103,8 +103,19 @@
         });
         this.state = el('div', cls('state'));
         this.footer = el('div', cls('attribution'));
-        this.footer.appendChild(el('span', B + '__attribution-text'))
-            .appendChild(document.createTextNode(options.i18n.attribution || 'Powered by Google'));
+        if (options.i18n.attributionLogo) {
+            this.footer.appendChild(el('img', B + '__attribution-logo', {
+                src: options.i18n.attributionLogo,
+                alt: options.i18n.attribution || 'Powered by Google',
+                width: '120',
+                height: '14',
+                // Inline so text-align places it (Tailwind preflight makes images block)
+                style: 'display:inline-block;vertical-align:middle'
+            }));
+        } else {
+            this.footer.appendChild(el('span', B + '__attribution-text'))
+                .appendChild(document.createTextNode(options.i18n.attribution || 'Powered by Google'));
+        }
         this.live = el('div', cls('live'), {role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true'});
 
         this.root.appendChild(this.list);
